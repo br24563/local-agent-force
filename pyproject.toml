@@ -4,25 +4,41 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "local-agent-force"
-version = "0.1.0"
+version = "0.2.0"
 description = "A local, privacy-first multi-agent workspace: routes prompts to a fast direct answer or a CrewAI specialist team running on Ollama, in a small pywebview popup."
-requires-python = ">=3.10,<3.14"
 readme = "README.md"
+requires-python = ">=3.10,<3.14"
 license = { text = "MIT" }
+authors = [{ name = "Local Agent Force Contributors" }]
+keywords = ["ai", "agents", "crewai", "ollama", "local", "privacy", "multi-agent"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+    "Topic :: System :: Distributed Computing",
+]
 dependencies = [
     "crewai>=1.10.0,<2.0.0",
     "pywebview>=6.0,<7.0",
 ]
 
 [project.urls]
-Repository = "https://github.com/YOUR_USERNAME/local-agent-force"
-Issues = "https://github.com/YOUR_USERNAME/local-agent-force/issues"
+Repository = "https://github.com/br24563/local-agent-force"
+"Bug Tracker" = "https://github.com/br24563/local-agent-force/issues"
+Documentation = "https://github.com/br24563/local-agent-force#readme"
+Changelog = "https://github.com/br24563/local-agent-force/releases"
 
 [project.scripts]
 local-agent-force = "main:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0,<9.0", "pytest-cov>=5.0", "ruff>=0.6", "mypy>=1.10"]
+dev = ["pytest>=8.0,<9.0", "pytest-cov>=5.0", "ruff>=0.6", "mypy>=1.10", "pre-commit>=4.0"]
 
 [tool.setuptools]
 py-modules = ["main", "roster", "roster_data", "routing", "ollama_utils", "uploads"]
@@ -32,14 +48,19 @@ py-modules = ["main", "roster", "roster_data", "routing", "ollama_utils", "uploa
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+minversion = "8.0"
 
 [tool.mypy]
 python_version = "3.10"
 ignore_missing_imports = true
+strict = false
+warn_return_any = true
+warn_unused_configs = true
 
 [tool.ruff]
 line-length = 120
 target-version = "py310"
+exclude = [".git", ".venv", "build", "dist", ".eggs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
@@ -49,3 +70,6 @@ select = ["E", "F", "I"]
 # out as a scannable data table — wrapping them would hurt readability more
 # than it helps.
 "roster.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["main", "roster", "roster_data", "routing", "ollama_utils", "uploads"]
