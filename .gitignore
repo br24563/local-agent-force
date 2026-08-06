@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.venv/
+venv/
+
+# Runtime state — created next to main.py when the app runs, not source
+.workspace_uploads/
+.workspace_logs/
+
+# Editor/OS cruft
+.vscode/
+.DS_Store

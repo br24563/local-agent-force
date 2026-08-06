@@ -1,0 +1,15 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+        files: ^(main|roster|roster_data|routing|ollama_utils|uploads)\.py$|^tests/
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.11.2
+    hooks:
+      - id: mypy
+        args: [--ignore-missing-imports]
+        files: ^(main|roster|roster_data|routing|ollama_utils|uploads)\.py$
+        pass_filenames: true

@@ -1,0 +1,67 @@
+<svg viewBox="0 0 420 640" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <clipPath id="round"><rect x="0" y="0" width="420" height="640" rx="14"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#round)">
+    <!-- window background -->
+    <rect x="0" y="0" width="420" height="640" fill="#FAF9F6"/>
+
+    <!-- header -->
+    <rect x="0" y="0" width="420" height="42" fill="#FAF9F6"/>
+    <line x1="0" y1="42" x2="420" y2="42" stroke="#E8E5DA" stroke-width="1"/>
+    <circle cx="24" cy="21" r="5" fill="#DA7756"/>
+    <text x="38" y="25" font-size="13" font-weight="600" fill="#3D3929">Local Workspace</text>
+    <text x="392" y="27" font-size="16" fill="#8A8677">×</text>
+
+    <!-- system message -->
+    <text x="14" y="72" font-size="12.5" font-style="italic" fill="#8A8677">Ready — using local model 'qwen2.5:3b'. Type 'help' for commands.</text>
+
+    <!-- user bubble -->
+    <rect x="150" y="92" width="256" height="58" rx="16" ry="16" fill="#DA7756"/>
+    <path d="M 406 134 L 406 150 L 390 134 Z" fill="#DA7756"/>
+    <text x="176" y="115" font-size="13" fill="#FFFFFF">Compare Kalman filtering vs a</text>
+    <text x="176" y="133" font-size="13" fill="#FFFFFF">complementary filter for our IMU.</text>
+
+    <!-- system: routing note -->
+    <text x="14" y="172" font-size="12.5" font-style="italic" fill="#8A8677">Selected specialists: Sensor Fusion AI Scientist,</text>
+    <text x="14" y="188" font-size="12.5" font-style="italic" fill="#8A8677">Executive Framing Specialist (drafting in parallel)</text>
+
+    <!-- assistant reply -->
+    <text x="14" y="216" font-size="13" fill="#3D3929">A Kalman filter models sensor noise statistically and</text>
+    <text x="14" y="234" font-size="13" fill="#3D3929">weights each input by confidence, so it stays accurate</text>
+    <text x="14" y="252" font-size="13" fill="#3D3929">under vibration — at the cost of tuning covariance</text>
+    <text x="14" y="270" font-size="13" fill="#3D3929">matrices. A complementary filter is a simple weighted</text>
+    <text x="14" y="288" font-size="13" fill="#3D3929">blend of accelerometer and gyro — cheaper to compute,</text>
+    <text x="14" y="306" font-size="13" fill="#3D3929">but less robust to sudden acceleration.</text>
+
+    <text x="14" y="330" font-size="12.5" font-style="italic" fill="#8A8677">Completed in 0m 41s</text>
+
+    <!-- second user bubble -->
+    <rect x="270" y="356" width="136" height="42" rx="16" ry="16" fill="#DA7756"/>
+    <path d="M 406 386 L 406 398 L 392 386 Z" fill="#DA7756"/>
+    <text x="288" y="382" font-size="13" fill="#FFFFFF">what's 2+2 lol</text>
+
+    <text x="14" y="426" font-size="12.5" font-style="italic" fill="#8A8677">Answering directly…</text>
+    <text x="14" y="450" font-size="13" fill="#3D3929">4.</text>
+
+    <!-- thinking indicator -->
+    <circle cx="18" cy="478" r="3" fill="#8A8677"/>
+    <circle cx="30" cy="478" r="3" fill="#8A8677" opacity="0.6"/>
+    <circle cx="42" cy="478" r="3" fill="#8A8677" opacity="0.35"/>
+
+    <!-- input bar -->
+    <line x1="0" y1="576" x2="420" y2="576" stroke="#E8E5DA" stroke-width="1"/>
+    <circle cx="34" cy="606" r="17" fill="#FFFFFF" stroke="#E8E5DA" stroke-width="1"/>
+    <text x="34" y="612" font-size="18" fill="#8A8677" text-anchor="middle">+</text>
+
+    <rect x="62" y="589" width="286" height="34" rx="17" fill="#FFFFFF" stroke="#E8E5DA" stroke-width="1"/>
+    <text x="78" y="610" font-size="13" fill="#8A8677">Message your local workspace…</text>
+
+    <circle cx="386" cy="606" r="17" fill="#DA7756"/>
+    <text x="386" y="611" font-size="15" fill="#FFFFFF" text-anchor="middle">↑</text>
+  </g>
+
+  <!-- window border -->
+  <rect x="0.5" y="0.5" width="419" height="639" rx="14" fill="none" stroke="#D8D4C8" stroke-width="1"/>
+</svg>

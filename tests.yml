@@ -1,0 +1,55 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install test dependencies
+        # Only pytest is needed to run tests/ — routing.py, ollama_utils.py,
+        # uploads.py, and roster_data.py are deliberately decoupled from
+        # crewai/pywebview, and main.py/roster.py are tested against a fake
+        # crewai module (see tests/conftest.py), so CI never needs the real
+        # GUI/agent/Ollama stack just to check the logic.
+        run: pip install pytest pytest-cov ruff mypy build
+
+      - name: Run tests with coverage
+        run: pytest -v --cov=routing --cov=ollama_utils --cov=uploads --cov=roster_data --cov=main --cov-report=term-missing
+
+      - name: Lint
+        run: ruff check main.py roster.py roster_data.py routing.py ollama_utils.py uploads.py tests/
+
+      - name: Type-check
+        run: mypy main.py roster.py roster_data.py routing.py ollama_utils.py uploads.py --ignore-missing-imports
+
+      - name: Byte-compile every module
+        # Catches syntax errors even in files the test suite doesn't import.
+        # main.py and roster.py import crewai/pywebview at module level, so
+        # a plain compile-check (no execution) still verifies syntax without
+        # needing those installed.
+        run: |
+          python -m py_compile routing.py ollama_utils.py uploads.py roster_data.py
+          python -c "import ast; [ast.parse(open(f).read()) for f in ('main.py', 'roster.py')]"
+
+      - name: Verify the package actually builds
+        # Catches packaging config drift (e.g. a new module not added to
+        # py-modules, or a data file not bundled) — this exact check caught
+        # a real bug during development: ui_template.html wasn't reachable
+        # from its installed location until main.py's loader was fixed.
+        run: |
+          python -m build --wheel
+          python -m zipfile -l dist/*.whl
