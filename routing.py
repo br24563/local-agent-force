@@ -24,16 +24,20 @@ CODE_FILE_EXTENSIONS = {
 # specialist crew: prompts at or under this word count, whose best keyword
 # match against any single agent is below the threshold, get answered
 # directly. Longer or more specific-sounding prompts get the full pipeline.
-# Routing gate between the fast "broad" direct-answer path and the full
-# specialist crew: prompts at or under this word count, whose best keyword
-# match against any single agent is below the threshold, get answered
-# directly. Longer or more specific-sounding prompts get the full pipeline.
 # Both are guesses, not measured against real usage — override via env vars
 # to tune without touching code once you have a feel for where they're
 # misfiring (e.g. a short-but-specific prompt routing direct when it
 # shouldn't, or vice versa).
 SIMPLE_WORD_LIMIT = int(os.environ.get("WORKSPACE_SIMPLE_WORD_LIMIT", "18"))
 SIMPLE_KEYWORD_THRESHOLD = int(os.environ.get("WORKSPACE_SIMPLE_KEYWORD_THRESHOLD", "2"))
+
+# How many keyword-matched technical drafters dynamic_workforce_router will
+# select before appending the writing/synthesis specialist. The 138-entry
+# roster can only ever be reached through this cap, so it's worth being able
+# to tune without editing code — e.g. raising it for prompts that
+# legitimately span more domains, at the cost of more parallel model calls
+# per request.
+MAX_TECHNICAL_TEAM_SIZE = int(os.environ.get("WORKSPACE_MAX_SPECIALISTS", "2"))
 
 _EDIT_TERMS = (
     "edit", "change", "modify", "fix", "update", "rewrite", "refactor",
@@ -157,7 +161,47 @@ def normalize_final_output(text: Any) -> str:
     return "".join(parts).strip()
 
 
-def dynamic_workforce_router(user_prompt: str, pool: Sequence[Any]) -> list:
+def _stem(word: str) -> str:
+    """Small, dependency-free suffix stripper — not a real stemmer, just
+    enough to fold common plural/gerund/tense variants (e.g. 'filter' /
+    'filters', 'matched' / 'matches') onto a comparable form. Doesn't handle
+    every case (e.g. silent-e plurals like 'trace'/'traces' still miss) —
+    it's a cheap net that catches the common patterns, not a full stemmer.
+    Used only as a *fallback* when an exact keyword match fails, so routing
+    isn't defeated by a prompt using a slightly different word form than
+    whatever the fixed roster keyword list happens to contain."""
+    if len(word) > 6 and word.endswith("ing"):
+        return word[:-3]
+    if len(word) > 5 and word.endswith("ies"):
+        return word[:-3] + "y"
+    if len(word) > 5 and word.endswith("es"):
+        return word[:-2]
+    if len(word) > 4 and word.endswith("ed"):
+        return word[:-2]
+    if len(word) > 4 and word.endswith("s") and not word.endswith("ss"):
+        return word[:-1]
+    return word
+
+
+def _stem_all(words):
+    return {_stem(w) for w in words}
+
+
+def _keyword_overlap(entry_keywords, prompt_words, prompt_stems) -> int:
+    """Exact keyword overlap first; only falls back to a stemmed comparison
+    when the exact match is empty, so prompts that already match exactly
+    (the common case, and what the existing test suite exercises) are
+    scored identically to before — stemming only recovers matches that
+    would otherwise be missed entirely."""
+    overlap = entry_keywords & prompt_words
+    if overlap:
+        return len(overlap)
+    return len(_stem_all(entry_keywords) & prompt_stems)
+
+
+def dynamic_workforce_router(
+    user_prompt: str, pool: Sequence[Any], max_technical_team: int = MAX_TECHNICAL_TEAM_SIZE
+) -> list:
     """Assembles a micro-strike team using explicit per-agent keywords (set up
     in roster.py) rather than generic words parsed out of role names.
 
@@ -165,6 +209,7 @@ def dynamic_workforce_router(user_prompt: str, pool: Sequence[Any]) -> list:
     real RosterEntry objects satisfy this, and so do simple test doubles.
     Returns the list of `.agent` objects for the selected team."""
     prompt_words = set(re.findall(r"[a-zA-Z]+", user_prompt.lower()))
+    prompt_stems = _stem_all(prompt_words)
     selected = []
 
     if prompt_words & {"simple", "basic", "script", "beginner", "game"}:
@@ -176,11 +221,11 @@ def dynamic_workforce_router(user_prompt: str, pool: Sequence[Any]) -> list:
     if not selected:
         scored = []
         for entry in pool:
-            overlap = entry.keywords & prompt_words
+            overlap = _keyword_overlap(entry.keywords, prompt_words, prompt_stems)
             if overlap:
-                scored.append((len(overlap), entry))
+                scored.append((overlap, entry))
         scored.sort(key=lambda pair: pair[0], reverse=True)
-        selected = [entry for _, entry in scored[:2]]
+        selected = [entry for _, entry in scored[:max_technical_team]]
 
     if not selected:
         for entry in pool:
@@ -199,7 +244,7 @@ def dynamic_workforce_router(user_prompt: str, pool: Sequence[Any]) -> list:
                 writing_specialist = entry
                 break
 
-    technical_team = selected[:2]
+    technical_team = selected[:max_technical_team]
     if writing_specialist and writing_specialist not in technical_team:
         technical_team.append(writing_specialist)
 
@@ -219,5 +264,8 @@ def looks_simple(user_prompt: str, pool: Sequence[Any]) -> bool:
     if not pool:
         return True
     prompt_words = set(words)
-    best_overlap = max((len(entry.keywords & prompt_words) for entry in pool), default=0)
+    prompt_stems = _stem_all(prompt_words)
+    best_overlap = max(
+        (_keyword_overlap(entry.keywords, prompt_words, prompt_stems) for entry in pool), default=0
+    )
     return best_overlap < SIMPLE_KEYWORD_THRESHOLD

@@ -109,6 +109,13 @@ if not OLLAMA_BASE_URL.startswith(("http://", "https://")):
 UPLOADS_DIR = Path.cwd() / ".workspace_uploads"
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 MAX_UPLOADS_PER_REQUEST = 100
+# Per-file and total-batch size caps for staged uploads — without these, a
+# single large file (or a folder upload that happens to sweep one up) could
+# get copied into the context sent to a local model with no limit at all.
+# Defaults are generous for source/text files but not unbounded; override
+# via env vars for a workflow that legitimately needs larger inputs.
+MAX_UPLOAD_FILE_BYTES = int(os.environ.get("WORKSPACE_MAX_UPLOAD_FILE_MB", "25")) * 1_000_000
+MAX_UPLOAD_TOTAL_BYTES = int(os.environ.get("WORKSPACE_MAX_UPLOAD_TOTAL_MB", "200")) * 1_000_000
 WORKSPACE_ROOT = Path.cwd().resolve()
 
 # Model selection: override with WORKSPACE_MODEL / WORKSPACE_MODEL_FALLBACKS
@@ -182,11 +189,6 @@ def _load_ui_template() -> str:
 
 HTML = _load_ui_template()
 
-# Populated once by Api._initialize_worker(); the pipeline waits on Api.ready
-# rather than assuming it's set.
-full_roster: Optional[List["RosterEntry"]] = None
-
-
 # =====================================================================
 # 🖥️ PYWEBVIEW BRIDGE — everything the popup UI calls into
 # =====================================================================
@@ -204,6 +206,12 @@ class Api:
         self._generation: int = 0  # bumped on every new request and on cancel; invalidates in-flight results
         self.busy: bool = False    # True only while an actual message pipeline is running (not during startup)
         self.history: List[dict] = []  # recent {"role", "content"} turns, capped at MAX_HISTORY_MESSAGES
+        # Instance state rather than a module-level global: main.py used to
+        # populate a module global `full_roster` from the background init
+        # thread, which two Api instances (e.g. across tests, or in any
+        # future multi-window scenario) would silently share and race on.
+        # Owning it per-instance removes that hazard entirely.
+        self.full_roster: List["RosterEntry"] = []
 
     def bind(self, window: "webview.Window") -> None:
         self.window = window
@@ -249,13 +257,12 @@ class Api:
         return {"status": "started"}
 
     def _initialize_worker(self) -> None:
-        global full_roster
         try:
             self._push("system", "Setting up local models…")
             model_name = resolve_local_ollama_model(PREFERRED_MODEL, FALLBACK_MODELS)
             planner_model = LLM(model=f"ollama/{model_name}", base_url=OLLAMA_BASE_URL)
             editor_model = LLM(model=f"ollama/{model_name}", base_url=OLLAMA_BASE_URL)
-            full_roster = get_mega_roster(planner_model, editor_model)
+            self.full_roster = get_mega_roster(planner_model, editor_model)
             self.direct_model = editor_model
             self.ready = True
             self._push("system", f"Ready — using local model '{model_name}'. Type 'help' for commands.")
@@ -375,7 +382,7 @@ class Api:
 
         self._remember("user", user_goal)
 
-        if user_request_is_edit_like(user_goal) or not looks_simple(user_goal, full_roster or []):
+        if user_request_is_edit_like(user_goal) or not looks_simple(user_goal, self.full_roster):
             self._run_agent_pipeline(user_goal, my_gen)
         else:
             self._answer_directly(user_goal, my_gen)
@@ -452,7 +459,13 @@ class Api:
         """Stage the given files/folders and post a summary. Shared by the
         text 'upload' command, the console prompt, and the attach-button
         file picker."""
-        messages, _ = stage_uploads(raw_paths, UPLOADS_DIR, MAX_UPLOADS_PER_REQUEST)
+        messages, _ = stage_uploads(
+            raw_paths,
+            UPLOADS_DIR,
+            MAX_UPLOADS_PER_REQUEST,
+            max_file_bytes=MAX_UPLOAD_FILE_BYTES,
+            max_total_bytes=MAX_UPLOAD_TOTAL_BYTES,
+        )
         self._push("system", "\n".join(messages) if messages else "Nothing was uploaded.")
 
     def pick_files(self) -> dict:
@@ -509,7 +522,7 @@ class Api:
                 self._push("system", "Edit not approved — no changes made.")
                 return
 
-        strike_team = dynamic_workforce_router(user_goal, full_roster or [])
+        strike_team = dynamic_workforce_router(user_goal, self.full_roster)
         if not strike_team:
             self._push(
                 "system",

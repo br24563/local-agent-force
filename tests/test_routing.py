@@ -228,6 +228,58 @@ def test_router_prefers_exact_writing_specialist_match():
     assert roles[-1] == "Brevity & Conciseness Specialist"
 
 
+# ---- configurable technical team size ----------------------------------------
+def test_router_respects_larger_max_technical_team():
+    pool = [
+        FakeEntry(FakeAgent("Ray Tracing Optical Engineer"), {"ray", "tracing"}),
+        FakeEntry(FakeAgent("RegEx Software Expert"), {"regex", "pattern"}),
+        FakeEntry(FakeAgent("Brevity & Conciseness Specialist"), {"brevity"}),
+    ]
+    team = dynamic_workforce_router("ray tracing and regex pattern work", pool, max_technical_team=3)
+    roles = [agent.role for agent in team]
+    # Both keyword-matched technical agents should be present (not capped
+    # at 2), plus the writing specialist appended after them.
+    assert "Ray Tracing Optical Engineer" in roles
+    assert "RegEx Software Expert" in roles
+    assert roles[-1] == "Brevity & Conciseness Specialist"
+
+
+def test_router_default_max_technical_team_still_caps_at_two():
+    pool = [
+        FakeEntry(FakeAgent("Ray Tracing Optical Engineer"), {"ray", "tracing"}),
+        FakeEntry(FakeAgent("RegEx Software Expert"), {"regex", "pattern"}),
+        FakeEntry(FakeAgent("Sensor Fusion AI Scientist"), {"sensor", "fusion"}),
+    ]
+    team = dynamic_workforce_router("ray tracing regex pattern sensor fusion", pool)
+    assert len(team) == 2
+
+
+# ---- stemmed keyword fallback ---------------------------------------------------
+def test_router_matches_via_stemmed_fallback_when_exact_form_differs():
+    # Keyword is "filter" (singular/base form); prompt uses "filters" — an
+    # exact bag-of-words match would miss this entirely.
+    pool = [FakeEntry(FakeAgent("Sensor Fusion AI Scientist"), {"filter"})]
+    team = dynamic_workforce_router("please tune these filters for me", pool)
+    assert team and team[0].role == "Sensor Fusion AI Scientist"
+
+
+def test_looks_simple_false_for_stemmed_keyword_match():
+    pool = [FakeEntry(FakeAgent("Sensor Fusion AI Scientist"), {"filter", "model"})]
+    # "filters" and "models" are inflected forms of the stored keywords —
+    # exact overlap is 0, but the stemmed fallback should still find 2,
+    # which meets the default SIMPLE_KEYWORD_THRESHOLD of 2.
+    assert looks_simple("tell me about these sensor filters and models", pool) is False
+
+
+def test_stemming_does_not_override_an_existing_exact_match():
+    # Regression guard: when an exact match already exists, the stemmed
+    # fallback must not be consulted (and can't accidentally change scoring).
+    pool = make_pool()
+    team = dynamic_workforce_router("help with ray tracing aberration calculations", pool)
+    roles = [agent.role for agent in team]
+    assert "Ray Tracing Optical Engineer" in roles
+
+
 # ---- configurable thresholds -------------------------------------------------
 def test_simple_word_limit_is_overridable_via_env_var(monkeypatch):
     import importlib

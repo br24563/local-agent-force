@@ -140,6 +140,7 @@ def test_route_dispatches_simple_prompt_to_direct_answer(app_module, fake_roster
     api, pushed = _api_with_recorder(app_module)
     api.ready = True
     api.direct_model = app_module.LLM(model="fake")
+    api.full_roster = fake_roster
 
     api._route("hi there", api._generation)
 
@@ -149,6 +150,7 @@ def test_route_dispatches_simple_prompt_to_direct_answer(app_module, fake_roster
 # ---- full specialist pipeline ---------------------------------------------------
 def test_run_agent_pipeline_selects_and_runs_specialists(app_module, fake_roster):
     api, pushed = _api_with_recorder(app_module)
+    api.full_roster = fake_roster
 
     api._run_agent_pipeline("help me with sensor fusion kalman telemetry", api._generation)
 
@@ -157,8 +159,8 @@ def test_run_agent_pipeline_selects_and_runs_specialists(app_module, fake_roster
 
 
 def test_run_agent_pipeline_no_match_reports_clearly(app_module):
-    app_module.full_roster = []
     api, pushed = _api_with_recorder(app_module)
+    api.full_roster = []  # default is already [], but explicit for clarity
 
     api._run_agent_pipeline("anything at all", api._generation)
 
@@ -167,6 +169,7 @@ def test_run_agent_pipeline_no_match_reports_clearly(app_module):
 
 def test_edit_like_request_requires_confirmation(app_module, fake_roster):
     api, pushed = _api_with_recorder(app_module)
+    api.full_roster = fake_roster
     api._confirm = lambda message: False  # simulate the user declining
 
     api._run_agent_pipeline("fix this regex pattern extraction bug", api._generation)
@@ -177,6 +180,7 @@ def test_edit_like_request_requires_confirmation(app_module, fake_roster):
 
 def test_edit_like_request_proceeds_when_confirmed(app_module, fake_roster):
     api, pushed = _api_with_recorder(app_module)
+    api.full_roster = fake_roster
     api._confirm = lambda message: True
 
     api._run_agent_pipeline("fix this regex pattern extraction bug", api._generation)
@@ -186,12 +190,28 @@ def test_edit_like_request_proceeds_when_confirmed(app_module, fake_roster):
 
 def test_pipeline_result_discarded_if_cancelled_mid_run(app_module, fake_roster):
     api, pushed = _api_with_recorder(app_module)
+    api.full_roster = fake_roster
     stale_gen = api._generation
     api._generation += 1  # simulate a cancel racing ahead of the (fake) crew run
 
     api._run_agent_pipeline("help me with sensor fusion kalman telemetry", stale_gen)
 
     assert not any(sender == "assistant" for sender, _text in pushed)
+
+
+# ---- roster isolation between instances -----------------------------------------
+def test_full_roster_is_not_shared_between_api_instances(app_module, fake_roster):
+    """Regression test: full_roster used to be a module-level global that
+    every Api instance (and every request thread) read/wrote, so setting it
+    on one instance could silently affect another. It's now per-instance
+    state (see Api.__init__), so two Api objects must stay independent."""
+    api_one = app_module.Api()
+    api_two = app_module.Api()
+
+    api_one.full_roster = fake_roster
+
+    assert api_one.full_roster == fake_roster
+    assert api_two.full_roster == []
 
 
 # ---- initialization ------------------------------------------------------------
@@ -204,7 +224,7 @@ def test_initialize_worker_success(app_module, monkeypatch):
     assert api.ready is True
     assert api.init_error is None
     assert api.direct_model is not None
-    assert app_module.full_roster is not None
+    assert api.full_roster  # non-empty — populated by the real get_mega_roster()
     assert any("Ready" in text and "fake-model:1b" in text for _sender, text in pushed)
 
 
@@ -334,6 +354,7 @@ def test_pipeline_includes_history_in_task_descriptions(app_module, fake_roster,
     monkeypatch.setattr(app_module, "Task", recording_task)
 
     api, pushed = _api_with_recorder(app_module)
+    api.full_roster = fake_roster
     api._remember("user", "earlier question about sensor fusion")
     api._remember("assistant", "earlier answer about kalman filters")
 
@@ -355,6 +376,7 @@ def test_force_sequential_disables_parallel_drafting(app_module, fake_roster, mo
     monkeypatch.setattr(app_module, "Task", recording_task)
 
     api, pushed = _api_with_recorder(app_module)
+    api.full_roster = fake_roster
     api._run_agent_pipeline("regex pattern sensor fusion kalman telemetry", api._generation)
 
     assert not any(kwargs.get("async_execution") for kwargs in captured)

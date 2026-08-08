@@ -110,6 +110,11 @@ All via environment variables (no code changes):
 | `WORKSPACE_SIMPLE_WORD_LIMIT` | `18` | Max words for direct-answer fast path |
 | `WORKSPACE_SIMPLE_KEYWORD_THRESHOLD` | `2` | Keyword-overlap score → specialist routing |
 | `WORKSPACE_FORCE_SEQUENTIAL` | unset | Set to `1` to disable parallel drafting (A/B timing) |
+| `WORKSPACE_MAX_SPECIALISTS` | `2` | Max keyword-matched technical drafters per request (before the writing specialist is appended) |
+| `WORKSPACE_MAX_UPLOAD_FILE_MB` | `25` | Per-file size cap for staged uploads |
+| `WORKSPACE_MAX_UPLOAD_TOTAL_MB` | `200` | Total size cap for a single upload batch |
+| `WORKSPACE_OLLAMA_LIST_TIMEOUT` | `15` | Seconds to wait for `ollama list` before failing with a clear error |
+| `WORKSPACE_OLLAMA_PULL_TIMEOUT` | `1800` | Seconds to wait for `ollama pull` before failing with a clear error |
 
 Example:
 ```bash

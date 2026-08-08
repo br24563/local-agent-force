@@ -82,6 +82,27 @@ def test_ensure_ollama_model_still_missing_after_successful_pull():
             ensure_ollama_model("qwen2.5:3b")
 
 
+def test_get_installed_ollama_models_timeout_raises_clear_error():
+    with patch("subprocess.run", side_effect=subprocess.TimeoutExpired(cmd=["ollama", "list"], timeout=15)):
+        with pytest.raises(RuntimeError, match="did not respond within"):
+            get_installed_ollama_models()
+
+
+def test_ensure_ollama_model_pull_timeout_raises_clear_error():
+    from ollama_utils import ensure_ollama_model
+
+    list_result = _fake_list_result([])
+
+    def fake_run(cmd, **kwargs):
+        if cmd[:2] == ["ollama", "list"]:
+            return list_result
+        raise subprocess.TimeoutExpired(cmd=cmd, timeout=1800)
+
+    with patch("subprocess.run", side_effect=fake_run):
+        with pytest.raises(RuntimeError, match="did not finish within"):
+            ensure_ollama_model("qwen2.5:3b")
+
+
 def test_resolve_falls_back_to_any_installed_model_when_chain_exhausted():
     # Neither the preferred model nor its fallbacks are installed or
     # pullable, but something else is installed — should return that

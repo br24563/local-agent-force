@@ -14,11 +14,22 @@ def stage_uploads(
     uploads_dir: Path,
     max_uploads: int,
     cwd: Optional[Path] = None,
+    max_file_bytes: Optional[int] = None,
+    max_total_bytes: Optional[int] = None,
 ) -> Tuple[List[str], bool]:
     """Copy the given files/folders into uploads_dir. Returns
     (status_messages, uploaded_any). max_uploads is enforced across the
     *whole* batch — passing several folders that are each under the limit
-    can't be used to upload more files than the cap allows in total."""
+    can't be used to upload more files than the cap allows in total.
+
+    max_file_bytes (if given) skips any single file over that size instead
+    of copying it — without a limit, a referenced file (or one swept up by
+    a folder upload) could be large enough to blow out the local model's
+    context, or just be slow/wasteful to copy. max_total_bytes (if given)
+    stops staging once the *cumulative* size of copied files would exceed
+    it, the same way max_uploads already caps cumulative file count. Both
+    default to None (no limit), preserving existing behavior for callers
+    that don't pass them."""
     cwd = cwd or Path.cwd()
     if not raw_paths:
         return (["Upload failed: no file path was provided."], False)
@@ -42,9 +53,33 @@ def stage_uploads(
         all_candidates = all_candidates[:max_uploads]
 
     uploaded_any = False
+    running_total_bytes = 0
+    total_cap_hit = False
     for candidate in all_candidates:
         if not candidate.exists() or not candidate.is_file():
             messages.append(f"Upload failed: '{candidate}' does not resolve to an existing file.")
+            continue
+
+        try:
+            candidate_size = candidate.stat().st_size
+        except OSError as exc:
+            messages.append(f"Upload failed for '{candidate}': {exc}")
+            continue
+
+        if max_file_bytes is not None and candidate_size > max_file_bytes:
+            messages.append(
+                f"Skipped '{candidate.name}': {candidate_size / 1_000_000:.1f} MB exceeds the "
+                f"per-file limit of {max_file_bytes / 1_000_000:.1f} MB."
+            )
+            continue
+
+        if max_total_bytes is not None and running_total_bytes + candidate_size > max_total_bytes:
+            if not total_cap_hit:
+                messages.append(
+                    f"Reached the {max_total_bytes / 1_000_000:.1f} MB total upload limit — "
+                    "remaining files in this batch were skipped."
+                )
+                total_cap_hit = True
             continue
 
         target_path = uploads_dir / candidate.name
@@ -59,6 +94,7 @@ def stage_uploads(
             messages.append(f"Upload failed for '{candidate}': {exc}")
             continue
 
+        running_total_bytes += candidate_size
         messages.append(f"Uploaded '{candidate.name}'.")
         uploaded_any = True
 

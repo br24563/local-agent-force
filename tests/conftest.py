@@ -102,15 +102,16 @@ def app_module(monkeypatch, tmp_path):
 def fake_roster(app_module):
     """A small, deterministic roster for router/pipeline tests — real
     RosterEntry objects wrapping FakeAgent, so main.py's own dataclass and
-    routing logic are exercised unmodified. Also wires itself into
-    app_module.full_roster, since that's the module-level global
-    _run_agent_pipeline/_route actually read."""
+    routing logic are exercised unmodified.
+
+    full_roster now lives on each Api instance (self.full_roster) rather
+    than a module-level global — see main.py — so this fixture just returns
+    the list; assign it to a specific `api.full_roster` in the test itself.
+    """
     from roster import RosterEntry
 
-    roster = [
+    return [
         RosterEntry(FakeAgent("RegEx Software Expert"), {"regex", "pattern", "extraction"}),
         RosterEntry(FakeAgent("Sensor Fusion AI Scientist"), {"sensor", "fusion", "kalman", "telemetry"}),
         RosterEntry(FakeAgent("Brevity & Conciseness Specialist"), {"brevity", "conciseness", "filler"}),
     ]
-    app_module.full_roster = roster
-    return roster

@@ -49,6 +49,12 @@ py-modules = ["main", "roster", "roster_data", "routing", "ollama_utils", "uploa
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 minversion = "8.0"
+# tests/ has no __init__.py, so pytest's default "prepend" import mode would
+# only add tests/ itself to sys.path, not the repo root — which breaks the
+# tests' plain `import main` / `from routing import ...` style imports.
+# Explicitly keeping the repo root on sys.path avoids relying on import-mode
+# quirks or requiring an editable install just to run the test suite.
+pythonpath = ["."]
 
 [tool.mypy]
 python_version = "3.10"

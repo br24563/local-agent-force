@@ -73,6 +73,53 @@ def test_stage_uploads_enforces_cap_globally_across_multiple_folders(tmp_path):
     assert uploaded_any is True
 
 
+def test_stage_uploads_skips_file_over_per_file_limit(tmp_path):
+    src = tmp_path / "big.txt"
+    src.write_text("x" * 1000)
+    uploads_dir = tmp_path / "uploads"
+    uploads_dir.mkdir()
+
+    messages, uploaded_any = stage_uploads(
+        [str(src)], uploads_dir, max_uploads=10, max_file_bytes=500
+    )
+
+    assert uploaded_any is False
+    assert list(uploads_dir.glob("*")) == []
+    assert any("exceeds the per-file limit" in m for m in messages)
+
+
+def test_stage_uploads_enforces_total_byte_cap_across_files(tmp_path):
+    uploads_dir = tmp_path / "uploads"
+    uploads_dir.mkdir()
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    # Three 400-byte files; a 1000-byte total cap should let the first two
+    # through (800 bytes) and skip the third (would push total to 1200).
+    for name in ("a.txt", "b.txt", "c.txt"):
+        (src_dir / name).write_text("x" * 400)
+
+    messages, uploaded_any = stage_uploads(
+        [str(src_dir)], uploads_dir, max_uploads=10, max_total_bytes=1000
+    )
+
+    staged = list(uploads_dir.glob("*"))
+    assert len(staged) == 2
+    assert uploaded_any is True
+    assert any("total upload limit" in m for m in messages)
+
+
+def test_stage_uploads_with_no_size_limits_behaves_as_before(tmp_path):
+    src = tmp_path / "src.txt"
+    src.write_text("hello")
+    uploads_dir = tmp_path / "uploads"
+    uploads_dir.mkdir()
+
+    messages, uploaded_any = stage_uploads([str(src)], uploads_dir, max_uploads=10)
+
+    assert uploaded_any is True
+    assert (uploads_dir / "src.txt").read_text() == "hello"
+
+
 def test_list_uploads_text_empty(tmp_path):
     uploads_dir = tmp_path / "uploads"
     uploads_dir.mkdir()
